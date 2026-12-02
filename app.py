@@ -1,192 +1,119 @@
-# app.py
-import streamlit as st
-import pandas as pd
-import plotly.graph_objects as go
-import plotly.express as px
+from pathlib import Path
+
 import joblib
 import numpy as np
+import streamlit as st
 
-model = joblib.load("carbon_model_real_70.pkl")
+MODEL_PATH = Path(__file__).with_name("carbon_model_real_70.pkl")
 
-st.set_page_config(page_title="VARIA Carbon Predictor", layout="wide", page_icon="🌾")
 
-# Custom CSS for better styling
-st.markdown("""
-<style>
-    .stApp {
-        background: linear-gradient(135deg, #f8fafc 0%, #e8f5e9 100%);
-    }
-    .css-1kyxreq {
-        background: rgba(26, 93, 58, 0.05);
-    }
-    .stButton button {
-        background-color: #1a5d3a;
-        color: white;
-        border-radius: 30px;
-        padding: 10px 30px;
-        font-weight: bold;
-    }
-    .stButton button:hover {
-        background-color: #2d6a4f;
-    }
-</style>
-""", unsafe_allow_html=True)
+@st.cache_resource
+def load_model():
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(
+            f"Model artifact not found: {MODEL_PATH.name}. "
+            "Place the reviewed model artifact beside app.py."
+        )
+    return joblib.load(MODEL_PATH)
 
-# Header
-col1, col2, col3 = st.columns([1, 2, 1])
-with col2:
-    st.title("🌾 VARIA Carbon Predictor")
-    st.markdown("<p style='text-align: center; color: #666;'>AI-Powered Soil Organic Carbon Estimation</p>", unsafe_allow_html=True)
 
-st.markdown("---")
+st.set_page_config(
+    page_title="Varia Carbon — Research Prototype",
+    page_icon="🌱",
+    layout="centered",
+)
 
-# Input Section
-st.subheader("📊 Input Parameters")
+st.title("Varia Carbon")
+st.caption("Research prototype · Soil organic carbon estimation")
 
-with st.form("carbon_form"):
+st.warning(
+    "Experimental model output only. This is not a laboratory measurement, "
+    "a validated field estimate, MRV evidence, a carbon-credit assessment, "
+    "or a recommendation for soil management. Do not use it for regulatory, "
+    "financial, audit or other high-stakes decisions."
+)
+
+st.markdown(
+    "This interface explores a legacy model that accepts environmental and "
+    "geospatial predictors. Validation, data provenance and regional "
+    "applicability are still being reviewed."
+)
+
+with st.form("soc_prediction"):
+    st.subheader("Research inputs")
     col1, col2 = st.columns(2)
-    
+
     with col1:
         ndvi = st.number_input(
-            "🌿 NDVI (Vegetation Index)", 
-            min_value=0.0, max_value=1.0, 
-            value=0.6, step=0.01,
-            help="Normalized Difference Vegetation Index (0.1 = barren, 0.8 = dense forest)"
+            "NDVI",
+            min_value=-1.0,
+            max_value=1.0,
+            value=0.60,
+            step=0.01,
+            help="Normalized Difference Vegetation Index.",
         )
         precipitation = st.number_input(
-            "💧 Annual Precipitation", 
-            min_value=0, value=600, step=50,
-            help="mm per year"
+            "Annual precipitation (mm/year)",
+            min_value=0.0,
+            value=600.0,
+            step=10.0,
         )
         temperature = st.number_input(
-            "🌡️ Mean Annual Temperature", 
-            min_value=-10, value=17, step=1,
-            help="°Celsius"
+            "Mean annual temperature (°C)",
+            value=17.0,
+            step=0.5,
         )
-    
+
     with col2:
         elevation = st.number_input(
-            "⛰️ Elevation", 
-            min_value=0, value=300, step=50,
-            help="meters above sea level"
+            "Elevation (m)",
+            value=300.0,
+            step=10.0,
         )
         clay = st.number_input(
-            "🪨 Clay Content", 
-            min_value=0, max_value=100, value=25, step=5,
-            help="percentage of clay in soil"
+            "Clay content (%)",
+            min_value=0.0,
+            max_value=100.0,
+            value=25.0,
+            step=1.0,
         )
-    
-    submitted = st.form_submit_button("🔍 Predict Soil Carbon", use_container_width=True)
 
-# Results Section
+    submitted = st.form_submit_button(
+        "Run experimental estimate",
+        use_container_width=True,
+    )
+
 if submitted:
-    payload = {
-        "ndvi": ndvi,
-        "precipitation": precipitation,
-        "temperature": temperature,
-        "elevation": elevation,
-        "clay": clay
-    }
-    
-    try:
-        X = np.array([[
-            ndvi,
-            precipitation,
-            temperature,
-            elevation,
-            clay
-        ]])
+    values = np.asarray(
+        [[ndvi, precipitation, temperature, elevation, clay]],
+        dtype=float,
+    )
 
-        carbon = round(float(model.predict(X)[0]), 2)
-        
-        # Display main result
-        col1, col2, col3 = st.columns([1, 2, 1])
-        with col2:
-            st.markdown("---")
-            st.markdown("<h2 style='text-align: center;'>📊 Prediction Result</h2>", unsafe_allow_html=True)
-            
-            # Gauge Chart
-            fig = go.Figure(go.Indicator(
-                mode = "gauge+number+delta",
-                value = carbon,
-                title = {'text': "Soil Organic Carbon (%)", 'font': {'size': 16}},
-                domain = {'x': [0, 1], 'y': [0, 1]},
-                gauge = {
-                    'axis': {'range': [0, 10], 'tickwidth': 1},
-                    'bar': {'color': "#1a5d3a"},
-                    'steps': [
-                        {'range': [0, 2], 'color': "#ef4444"},
-                        {'range': [2, 4], 'color': "#f59e0b"},
-                        {'range': [4, 6], 'color': "#eab308"},
-                        {'range': [6, 8], 'color': "#84cc16"},
-                        {'range': [8, 10], 'color': "#22c55e"}
-                    ],
-                    'threshold': {
-                        'line': {'color': "red", 'width': 4},
-                        'thickness': 0.75,
-                        'value': carbon
-                    }
-                }
-            ))
-            fig.update_layout(height=300, margin=dict(l=20, r=20, t=40, b=20))
-            st.plotly_chart(fig, use_container_width=True)
-            
-            # Advice based on carbon level
-            if carbon > 6:
-                st.success(f"🌱 **{carbon}% - Carbon-rich soil!** ✅ Good potential for carbon credits.")
-            elif carbon > 3:
-                st.warning(f"⚠️ **{carbon}% - Moderate soil carbon.** You can increase it with proper management.")
-            else:
-                st.error(f"❌ **{carbon}% - Low soil carbon.** Action needed to improve soil fertility.")
-        
-        # Feature Importance Chart (simulated based on relationships)
-        st.markdown("---")
-        st.subheader("📈 Parameter Impact Analysis")
-        
-        impact_data = pd.DataFrame({
-            'Parameter': ['NDVI', 'Precipitation', 'Temperature', 'Elevation', 'Clay'],
-            'Impact (%)': [
-                round(ndvi * 100, 1),
-                round(precipitation / 1300 * 100, 1),
-                round(max(0, (30 - temperature) / 30 * 100), 1),
-                round(max(0, (2500 - elevation) / 2500 * 100), 1),
-                round(clay / 60 * 100, 1)
-            ]
-        })
-        
-        fig2 = px.bar(impact_data, x='Parameter', y='Impact (%)', 
-                      color='Impact (%)', color_continuous_scale='Greens',
-                      title="Relative Impact of Each Parameter on Soil Carbon")
-        fig2.update_layout(height=400, showlegend=False)
-        st.plotly_chart(fig2, use_container_width=True)
-        
-        # Comparison with optimal values
-        st.markdown("---")
-        st.subheader("📊 Comparison with Optimal Values")
-        
-        compare_data = pd.DataFrame({
-            'Parameter': ['NDVI', 'Precipitation (mm)', 'Temperature (°C)', 'Elevation (m)', 'Clay (%)'],
-            'Your Value': [ndvi, precipitation, temperature, elevation, clay],
-            'Optimal Range': ['0.6-0.8', '600-1000', '15-20', '200-800', '20-40']
-        })
-        st.dataframe(compare_data, use_container_width=True, hide_index=True)
-        
-        # Carbon Credit Potential
-        st.markdown("---")
-        st.subheader("💰 Carbon Credit Potential")
-        if carbon > 4:
-            est_credits = round(carbon * 0.5, 1)
-            st.info(f"🌍 Estimated carbon credits per hectare: **{est_credits} tons CO₂ equivalent**")
-            st.markdown("Contact VARIA for carbon credit verification and market access.")
-        else:
-            st.warning("⚠️ Carbon level below threshold for credit generation. Improve soil health first.")
-    
-    except Exception as e:
-        st.error(f"❌ Server error: {e}")
+    if not np.isfinite(values).all():
+        st.error("All inputs must be finite numeric values.")
+    else:
+        try:
+            model = load_model()
+            prediction = float(np.asarray(model.predict(values)).reshape(-1)[0])
 
-# Footer
-st.markdown("---")
-col1, col2, col3 = st.columns([1, 2, 1])
-with col2:
-    st.markdown("<p style='text-align: center; color: #888; font-size: 12px;'>© 2026 VARIA AgTech Studio — Soil Intelligence for a Regenerative Future</p>", unsafe_allow_html=True)
-    st.markdown("<p style='text-align: center; color: #888; font-size: 12px;'>📧 varia.agtech@gmail.com | @varia_support</p>", unsafe_allow_html=True)
+            if not np.isfinite(prediction):
+                raise ValueError("The model returned a non-finite value.")
+
+            st.subheader("Model output")
+            st.metric("Predicted SOC (%) — experimental", f"{prediction:.2f}")
+            st.info(
+                "This is a point prediction from the current model artifact. "
+                "The interface does not calculate a validated uncertainty "
+                "interval or determine whether the inputs are within the "
+                "model's training domain."
+            )
+        except FileNotFoundError as exc:
+            st.error(str(exc))
+        except Exception as exc:
+            st.error(f"Prediction could not be completed: {exc}")
+
+st.divider()
+st.caption(
+    "Varia Studio · Internal research prototype · Independent and local "
+    "ground-truth validation required before operational use."
+)
