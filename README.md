@@ -1,201 +1,83 @@
-# 🌾 VARIA Carbon
+# Varia Carbon — Research Prototype
 
-**AI-Powered Soil Organic Carbon Prediction from Satellite Data**
+Varia Carbon is an experimental machine-learning workflow for exploring soil organic carbon (SOC) estimation from environmental and geospatial predictors.
 
-[![License](https://img.shields.io/badge/License-Proprietary-red.svg)]()
-[![Python](https://img.shields.io/badge/Python-3.9%2B-blue.svg)]()
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.104-green.svg)]()
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.28-orange.svg)]()
+**Current status:** research prototype. Validation, data provenance and deployment parity require a reproducible rebuild. This repository does not establish MRV readiness, carbon-credit eligibility, regulatory compliance or field-scale accuracy.
 
----
+## Intended research inputs
 
-## 📖 Table of Contents
-- [Overview](#overview)
-- [Why VARIA Carbon?](#why-varia-carbon)
-- [Key Features](#key-features)
-- [Technical Performance](#technical-performance)
-- [Quick Start](#quick-start)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Running with Docker (Recommended)](#running-with-docker-recommended)
-  - [Running Locally](#running-locally)
-- [API Endpoints](#api-endpoints)
-- [Dashboard](#dashboard)
-- [Project Structure](#project-structure)
-- [Deployment](#deployment)
-- [License & Pricing](#license--pricing)
-- [Contact](#contact)
+The legacy model interface uses five predictors:
 
----
-
-## Overview
-
-**VARIA Carbon** is a machine learning tool that predicts **Soil Organic Carbon (SOC%)** from five environmental inputs:
-
-- NDVI (from satellite imagery)
-- Annual Precipitation (mm/year)
-- Mean Annual Temperature (°C)
+- NDVI
+- Annual precipitation (mm/year)
+- Mean annual temperature (°C)
 - Elevation (m)
-- Clay Content (%)
+- Clay content (%)
 
-Traditional lab tests cost **$30–50/ha** and take weeks. VARIA Carbon delivers results in **seconds** at a fraction of the cost — making soil carbon MRV accessible, scalable, and affordable.
+The FastAPI endpoint returns a model estimate labelled as SOC percentage. Confirm target definition, units, preprocessing and applicability domain before interpreting any output.
 
----
+## Evidence status
 
-## Why VARIA Carbon?
+Historical repository notes reported the following results: test R² = 0.786, MAE = 0.80 and RMSE = 1.02 (SOC percentage units), with 5-fold cross-validation R² = 0.827 ± 0.071. These figures are **legacy, unverified claims** in this repository. They must not be used in marketing, proposals or customer decisions until the exact dataset release, target variable, preprocessing, split strategy, training code and model artifact are reproduced.
 
-| Problem | Solution |
-|---------|----------|
-| Lab tests are expensive ($30–50/ha) | AI prediction at ~90% lower cost |
-| Weeks of waiting | Results in seconds |
-| Limited samples → high uncertainty | Scalable to thousands of hectares |
-| Data leaves your organization | On‑premise deployment (data stays with you) |
-| Black‑box algorithms | Transparent, auditable Random Forest model |
+No independent spatial validation, local ground-truth validation, uncertainty calibration or MRV assessment is established by these figures.
 
----
+## Important limitations
 
-## Key Features
+- A model estimate is not a laboratory measurement.
+- Performance on one dataset does not establish performance in a new region, soil group, season or spatial resolution.
+- Random train/test splits may overstate generalisation when spatially correlated observations are present.
+- The current inference interface returns a point estimate only; it does not provide a validated uncertainty interval or applicability-domain warning.
+- The application must not be used for carbon-credit issuance, MRV, audit, regulatory reporting or high-stakes soil-management decisions.
+- No cost-saving, hectare-scale, carbon-credit or production-readiness claim is made.
 
-- ✅ **Accurate**: R² = 0.78 (validated on EU LUCAS soil database)
-- ✅ **Fast**: Predictions in under 1 second
-- ✅ **Scalable**: Works for 1 hectare or 10,000+
-- ✅ **On‑Premise**: Deploy on your own server (data privacy)
-- ✅ **Transparent**: Full code included (no black box)
-- ✅ **User‑Friendly**: Interactive dashboard + REST API
-- ✅ **Dockerized**: One‑command installation
+## Local setup
 
----
-
-## Technical Performance
-
-| Metric | Value |
-|--------|-------|
-| **R² (Test Set)** | 0.786 |
-| **MAE** | 0.80% SOC |
-| **RMSE** | 1.02% SOC |
-| **Cross‑Validation (5‑fold)** | 0.827 (±0.071) |
-| **Train R²** | 0.939 |
-| **Test R²** | 0.786 |
-| **Overfitting Gap** | 0.153 (acceptable) |
-
-### Feature Importance
-Clay: 28.6% ██████████████
-Elevation: 24.2% ████████████
-Temperature: 18.9% █████████
-NDVI: 17.5% ████████
-Precipitation:10.9% █████
-
-text
-
----
-
-## Quick Start
-
-### Prerequisites
-
-- Python 3.9+
-- Docker (recommended)
-- 4GB RAM minimum
-
-### Installation
+Python 3.9+ is required.
 
 ```bash
-# Clone the repository
-git clone https://github.com/yourusername/varia-carbon.git
+git clone https://github.com/mahkzmi/varia-carbon.git
 cd varia-carbon
-
-# Install dependencies (if running locally)
+python -m venv .venv
+# Activate the virtual environment for your operating system
 pip install -r requirements.txt
-Running with Docker (Recommended)
-bash
-# Build and run with Docker Compose
-docker-compose up -d
+```
 
-# Access the services:
-# - API: http://localhost:8000
-# - Dashboard: http://localhost:8501
-Running Locally
-bash
-# Start the API
-uvicorn api:app --host 0.0.0.0 --port 8000
+The model artifact `carbon_model_real_70.pkl` must be present in the repository root. Treat serialized model files as trusted build artifacts only; do not load untrusted pickle files.
 
-# In a separate terminal, start the dashboard
+Run the API:
+
+```bash
+uvicorn api:app --host 127.0.0.1 --port 8000
+```
+
+Run the Streamlit interface:
+
+```bash
 streamlit run app.py
-API Endpoints
-POST /predict
-Predict SOC% from environmental data.
+```
 
-Request Body:
+## Validation work required before any operational claim
 
-json
-{
-  "ndvi": 0.60,
-  "precipitation": 600,
-  "temperature": 17,
-  "elevation": 300,
-  "clay": 25
-}
-Response:
+1. Identify and cite the exact source dataset release and SOC target field.
+2. Reproduce sample filtering, units and feature transformations.
+3. Audit missing values, duplicates and spatial clustering.
+4. Use spatially separated evaluation where appropriate; document the split.
+5. Compare against a simple baseline.
+6. Report R², MAE and RMSE with units and sample counts.
+7. Analyse residuals by region, soil group and target range.
+8. Quantify uncertainty and define extrapolation limits.
+9. Hash and match the evaluated model artifact to the deployed artifact.
+10. Validate against independent local ground-truth samples.
 
-json
-{
-  "predicted_soc_percent": 5.64
-}
-GET /
-Health check endpoint.
+## Project structure
 
-Response:
+- `api.py` — legacy FastAPI prediction endpoint
+- `app.py` — Streamlit research interface
+- `carbon_model_real_70.pkl` — serialized model artifact (if available)
+- `requirements.txt` — Python dependencies
+- `Dockerfile` / `docker-compose.yml` — container configuration
 
-json
-{
-  "message": "VARIA Carbon API is running. Use /predict endpoint."
-}
+## Safe description
 
-
-
-Interactive API Documentation:
-Once running, visit http://localhost:8000/docs for Swagger UI.
-
-Dashboard
-The Streamlit dashboard provides a user‑friendly interface for:
-
-Inputting environmental data
-
-Visualizing predictions (SOC% + carbon credits)
-
-Comparing inputs against optimal ranges
-
-Downloading reports (coming soon)
-
-Access: http://localhost:8501
-
-Project Structure
-text
-varia-carbon/
-├── api.py                  # FastAPI REST API
-├── app.py                  # Streamlit dashboard
-├── carbon_model_real_70.pkl # Trained Random Forest model
-├── requirements.txt        # Python dependencies
-├── Dockerfile              # Docker container definition
-├── docker-compose.yml      # Multi‑service orchestration
-├── sample_data.csv         # Example input data
-├── README.md               
-└── docs/
-    ├── Executive_Summary.docx
-    └── Technical_Report.docx
-
-
-
-Contact
-Creator: Mahdieh Kazemi
-Email: mah.kzmi21@gmail.com
-LinkedIn: Mahdieh Kazemi
-Live Demo: varia-carbon.streamlit.app
-Telegram: @varia_support
-
-
-
-⚠️ Disclaimer
-This tool is designed for baseline estimation and cost‑effective MRV. It is not a replacement for lab‑grade accuracy for final carbon credit issuance. Always validate predictions with ground‑truth samples for high‑stakes decisions.
-
-Ready to deploy. Ready to scale. 🌱
+Varia Carbon is a research prototype exploring SOC estimation from environmental and geospatial predictors. Its validation protocol and data provenance are being rebuilt. It is not currently offered for MRV, carbon-credit issuance or audit decisions.
